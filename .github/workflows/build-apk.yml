@@ -5,6 +5,9 @@ on:
     branches: [ main, master ]
   workflow_dispatch:
 
+env:
+  PIP_CONSTRAINT: ${{ github.workspace }}/constraints.txt
+
 jobs:
   build:
     runs-on: ubuntu-22.04
@@ -12,20 +15,22 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
+      - name: Fixar versão do Cython (o Kivy 2.3.0 não aceita as mais novas)
+        run: echo "Cython==0.29.37" > constraints.txt
+
       - name: Preparar arquivos do robô
         run: |
           ls -la
           rm -rf buildozer.spec
-          if [ ! -f main.py ] || [ ! -f robo_core.py ]; then
-            ZIP=$(ls *.zip 2>/dev/null | head -n 1)
-            if [ -n "$ZIP" ]; then
-              echo "Extraindo $ZIP"
-              unzip -o "$ZIP" main.py robo_core.py
-            fi
+          ZIP=$(ls Robo_Pavios_M5_v2*.zip 2>/dev/null | head -n 1)
+          if [ -z "$ZIP" ]; then ZIP=$(ls *.zip 2>/dev/null | head -n 1); fi
+          if [ -n "$ZIP" ]; then
+            echo "Extraindo $ZIP"
+            unzip -o "$ZIP" main.py robo_core.py servico.py || true
           fi
-          for f in main.py robo_core.py; do
+          for f in main.py robo_core.py servico.py; do
             if [ ! -f "$f" ]; then
-              echo "ERRO: o arquivo $f NÃO foi encontrado."
+              echo "ERRO: o arquivo $f NÃO foi encontrado. Envie o zip Robo_Pavios_M5_v2_servico.zip pela aba Code."
               exit 1
             fi
           done
@@ -33,7 +38,7 @@ jobs:
 
       - name: Criar buildozer.spec
         run: |
-          cat > buildozer.spec <<'EOF'
+          cat > buildozer.spec <<'EOF2'
           [app]
           title = Robo Pavios M5
           package.name = robopavios
@@ -41,22 +46,23 @@ jobs:
           source.dir = .
           source.include_exts = py,png,jpg,json,pem
           source.exclude_dirs = .github,bin,.buildozer,__pycache__,tests,robo2
-          version = 24.0
-          requirements = python3,kivy==2.3.0,requests,urllib3,idna,chardet,charset-normalizer,certifi,websocket-client==0.56.0,six,pytz,python-dateutil,simplejson
+          version = 24.1
+          requirements = python3,kivy==2.3.0,oscpy,requests,urllib3,idna,chardet,charset-normalizer,certifi,websocket-client==0.56.0,six,pytz,python-dateutil,simplejson
           orientation = portrait
           fullscreen = 0
-          android.permissions = INTERNET,WAKE_LOCK,ACCESS_NETWORK_STATE
+          services = Robo:servico.py:foreground
+          android.permissions = INTERNET,WAKE_LOCK,ACCESS_NETWORK_STATE,FOREGROUND_SERVICE,POST_NOTIFICATIONS,REQUEST_IGNORE_BATTERY_OPTIMIZATIONS
           android.api = 33
           android.minapi = 24
           android.ndk = 25b
-          android.archs = arm64-v8a, armeabi-v7a
+          android.archs = arm64-v8a
           android.accept_sdk_license = True
           android.allow_backup = False
 
           [buildozer]
           log_level = 2
           warn_on_root = 1
-          EOF
+          EOF2
           cat buildozer.spec
 
       - name: Incluir biblioteca iqoptionapi
@@ -83,10 +89,28 @@ jobs:
       - name: Instalar Buildozer
         run: |
           python -m pip install --upgrade pip
-          pip install buildozer==1.5.0 Cython==0.29.33 virtualenv setuptools
+          pip install buildozer==1.5.0 Cython==0.29.37 virtualenv setuptools
 
       - name: Build do APK
-        run: buildozer -v android debug
+        run: |
+          set -o pipefail
+          buildozer -v android debug 2>&1 | tee build.log
+
+      - name: Resumo do erro (aparece só se o build falhar)
+        if: failure()
+        run: |
+          echo "=============== LINHAS COM ERRO ==============="
+          grep -n -iE "error|traceback|failed|not supported|no module|cannot find" build.log | grep -v -i "warning" | tail -40 || true
+          echo "=============== ÚLTIMAS 60 LINHAS ==============="
+          tail -60 build.log || true
+
+      - name: Guardar log completo
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: build-log
+          path: build.log
+          if-no-files-found: ignore
 
       - name: Enviar APK
         uses: actions/upload-artifact@v4

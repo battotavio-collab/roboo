@@ -30,6 +30,44 @@ except Exception:
         API_ERRO = f"{type(_e).__name__}: {_e}"
 
 
+def _diagnostico_ambiente():
+    """Versões das bibliotecas de rede (ajuda a achar por que não conecta)."""
+    partes = []
+    try:
+        import sys as _s, ssl as _ssl
+        partes.append("py" + _s.version.split()[0])
+        partes.append(_ssl.OPENSSL_VERSION)
+    except Exception:
+        pass
+    for _nome in ("requests", "urllib3", "websocket"):
+        try:
+            _m = __import__(_nome)
+            partes.append(f"{_nome} {getattr(_m, '__version__', '?')}")
+        except Exception as _e:
+            partes.append(f"{_nome} ERRO {type(_e).__name__}")
+    return " | ".join(partes)
+
+
+def _connect_com_timeout(api, codigo=None, timeout=45):
+    """api.connect() pode travar para sempre; aqui ele tem limite de tempo."""
+    res = {}
+
+    def _w():
+        try:
+            res["r"] = api.connect(codigo) if codigo else api.connect()
+        except Exception as exc:
+            import traceback
+            res["r"] = (False, f"{type(exc).__name__}: {exc}")
+            res["tb"] = traceback.format_exc()
+
+    th = threading.Thread(target=_w, daemon=True)
+    th.start()
+    th.join(timeout)
+    if th.is_alive():
+        return False, f"TIMEOUT: sem resposta da IQ Option em {timeout}s", None
+    return res["r"][0], res["r"][1], res.get("tb")
+
+
 class RoboPavisM5Core:
     # --- v23: pavios internos do range (adaptativo) ---
     JANELA_PAVIO = 12        # quantos candles M5 fechados (~1h) são varridos atrás de extremidades de pavio
@@ -89,13 +127,16 @@ class RoboPavisM5Core:
         self.log(f"Conectando à IQ Option ({conta})...")
         try:
             self.api = IQ_Option(email, senha)
-            check, reason = self.api.connect()
+            self.log("[DIAG] " + _diagnostico_ambiente())
+            check, reason, _tb = _connect_com_timeout(self.api)
+            if _tb:
+                self.log("[DIAG] " + _tb.strip().splitlines()[-1])
 
             if not check and reason == "2FA":
                 self.log("Autenticação 2FA solicitada pela IQ Option!")
                 codigo_2fa = self.ui_pedir_2fa()
                 if codigo_2fa:
-                    check, reason = self.api.connect(codigo_2fa)
+                    check, reason, _tb = _connect_com_timeout(self.api, codigo_2fa)
 
             if check:
                 self.api.change_balance(conta)

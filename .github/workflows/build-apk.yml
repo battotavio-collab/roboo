@@ -12,15 +12,24 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
-      - name: Conferir arquivos do robô
+      - name: Preparar arquivos do robô
         run: |
           ls -la
+          rm -rf buildozer.spec
+          if [ ! -f main.py ] || [ ! -f robo_core.py ]; then
+            ZIP=$(ls *.zip 2>/dev/null | head -n 1)
+            if [ -n "$ZIP" ]; then
+              echo "Extraindo $ZIP"
+              unzip -o "$ZIP" main.py robo_core.py
+            fi
+          fi
           for f in main.py robo_core.py; do
             if [ ! -f "$f" ]; then
-              echo "ERRO: o arquivo $f NÃO está na raiz do repositório. Envie-o pela aba Code."
+              echo "ERRO: o arquivo $f NÃO foi encontrado."
               exit 1
             fi
           done
+          ls -la
 
       - name: Criar buildozer.spec
         run: |
@@ -31,7 +40,7 @@ jobs:
           package.domain = org.robo
           source.dir = .
           source.include_exts = py,png,jpg,json,pem
-          source.exclude_dirs = .github,bin,.buildozer,__pycache__,tests
+          source.exclude_dirs = .github,bin,.buildozer,__pycache__,tests,robo2
           version = 24.0
           requirements = python3,kivy==2.3.0,requests,urllib3,idna,chardet,charset-normalizer,certifi,websocket-client==0.56.0,six,pytz,python-dateutil,simplejson
           orientation = portrait

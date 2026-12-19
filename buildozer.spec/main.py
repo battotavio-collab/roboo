@@ -1,5 +1,5 @@
 # -*- coding: utf-8 -*-
-"""Robô IQ Option Pavios M5 v24 — interface Android (Kivy)."""
+"""Robô IQ Option Pavios M5 v26 — interface Android (Kivy), sem serviço em segundo plano."""
 import os
 import json
 import threading
@@ -84,7 +84,7 @@ def rotulo(texto):
 
 
 class RoboApp(App):
-    title = "Robô IQ Option Pavios M5 v24"
+    title = "Robô IQ Option Pavios M5 v26"
 
     def build(self):
         Window.clearcolor = BG
@@ -196,6 +196,7 @@ class RoboApp(App):
         col.add_widget(self.lbl_log)
 
         self._carregar_cfg()
+        self.core.log_cb("[APP] versão v26-local iniciada (sem serviço em segundo plano).")
         self.core.log_cb("Sistema pronto. Linhas SUP (pavio superior) -> PUT | Linhas INF (pavio inferior) -> CALL.")
         if API_DISPONIVEL:
             self.core.log_cb(f"[API] Wrapper carregado: {API_FONTE}")
@@ -271,8 +272,19 @@ class RoboApp(App):
         self.btn_conectar.text = "CONECTANDO..."
 
         def _run():
-            self.core.conectar(email, senha, conta)  # já atualiza a UI via callbacks
+            try:
+                self.core.conectar(email, senha, conta)  # já atualiza a UI via callbacks
+            except Exception as exc:
+                self._ui(lambda: self._add_log(f"[ERRO CONEXÃO] {type(exc).__name__}: {exc}"))
+                self._ui(lambda: self._set_conexao(False, "● ERRO DE CONEXÃO"))
         threading.Thread(target=_run, daemon=True).start()
+
+        def _vigia(dt):  # nunca deixa o botão preso em CONECTANDO...
+            if self.btn_conectar.text == "CONECTANDO...":
+                self._add_log("[AVISO] A conexão passou de 75s sem resposta e foi abandonada. "
+                              "Confira internet, e-mail e senha e tente de novo.")
+                self._set_conexao(False, "● DESCONECTADO")
+        Clock.schedule_once(_vigia, 75)
 
     def _pedir_2fa_bloqueante(self):
         resultado = {"codigo": None}

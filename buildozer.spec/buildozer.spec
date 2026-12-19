@@ -7,7 +7,6 @@ source.include_exts = py,png,jpg,json,pem
 source.exclude_dirs = .github,bin,.buildozer,__pycache__,tests
 version = 24.0
 
-# iqoptionapi é copiada para dentro do projeto pelo workflow (pasta iqoptionapi/)
 requirements = python3,kivy==2.3.0,requests,urllib3,idna,chardet,charset-normalizer,certifi,websocket-client==0.56.0,six,pytz,python-dateutil,simplejson
 
 orientation = portrait

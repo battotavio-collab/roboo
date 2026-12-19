@@ -8,7 +8,7 @@ on:
 jobs:
   build:
     runs-on: ubuntu-22.04
-    timeout-minutes: 90
+    timeout-minutes: 120
     steps:
       - uses: actions/checkout@v4
 
@@ -20,15 +20,30 @@ jobs:
           fi
           ls -la
 
-      - name: Build com Buildozer
-        id: buildozer
-        uses: ArtemSBulgakov/buildozer-action@v1
+      - uses: actions/setup-python@v5
         with:
-          command: buildozer android debug
-          buildozer_version: stable
+          python-version: "3.10"
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - name: Dependências do sistema
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y git zip unzip autoconf libtool pkg-config zlib1g-dev libncurses5-dev libncursesw5-dev libtinfo5 cmake libffi-dev libssl-dev automake build-essential ccache
+
+      - name: Instalar Buildozer
+        run: |
+          python -m pip install --upgrade pip
+          pip install buildozer==1.5.0 Cython==0.29.33 virtualenv setuptools
+
+      - name: Build do APK
+        run: buildozer -v android debug
 
       - name: Enviar APK
         uses: actions/upload-artifact@v4
         with:
           name: Robo-Pavios-M5-APK
-          path: ${{ steps.buildozer.outputs.filename }}
+          path: bin/*.apk

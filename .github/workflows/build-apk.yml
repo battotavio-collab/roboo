@@ -22,8 +22,7 @@ jobs:
         run: |
           ls -la
           rm -rf buildozer.spec
-          ZIP=$(ls Robo_Pavios_M5_v3*.zip 2>/dev/null | head -n 1)
-          if [ -z "$ZIP" ]; then ZIP=$(ls Robo_Pavios_M5_v2*.zip 2>/dev/null | head -n 1); fi
+          ZIP=$(ls Robo_Pavios_M5_v2*.zip 2>/dev/null | head -n 1)
           if [ -z "$ZIP" ]; then ZIP=$(ls *.zip 2>/dev/null | head -n 1); fi
           if [ -n "$ZIP" ]; then
             echo "Extraindo $ZIP"
@@ -31,16 +30,10 @@ jobs:
           fi
           for f in main.py robo_core.py servico.py; do
             if [ ! -f "$f" ]; then
-              echo "ERRO: o arquivo $f NÃO foi encontrado. Envie o zip Robo_Pavios_M5_v3_diag.zip pela aba Code."
+              echo "ERRO: o arquivo $f NÃO foi encontrado. Envie o zip Robo_Pavios_M5_v2_servico.zip pela aba Code."
               exit 1
             fi
           done
-          if ! grep -q "v25-diag" main.py; then
-            echo "ERRO: main.py antigo. O zip Robo_Pavios_M5_v3_diag.zip não está sendo usado."
-            echo "Suba o Robo_Pavios_M5_v3_diag.zip na raiz do repositório (aba Code)."
-            exit 1
-          fi
-          echo "OK: usando os arquivos v25-diag (zip: $ZIP)"
           ls -la
 
       - name: Criar buildozer.spec
@@ -53,8 +46,8 @@ jobs:
           source.dir = .
           source.include_exts = py,png,jpg,json,pem,txt
           source.exclude_dirs = .github,.git,bin,.buildozer,__pycache__,tests,robo2
-          version = 25.0
-          requirements = python3,kivy==2.3.0,oscpy,requests==2.31.0,urllib3==1.26.18,idna,chardet,charset-normalizer,certifi,websocket-client==0.56.0,six,pytz,python-dateutil,simplejson
+          version = 24.2
+          requirements = python3,kivy==2.3.0,oscpy,requests==2.31.0,urllib3==1.26.18,idna,chardet==5.2.0,certifi,websocket-client==0.56.0,six,pytz,python-dateutil
           orientation = portrait
           fullscreen = 0
           services = Robo:servico.py:foreground
@@ -125,6 +118,24 @@ jobs:
         run: |
           set -o pipefail
           buildozer -v android debug 2>&1 | tee build.log
+
+      - name: Conferir arquitetura das bibliotecas nativas do APK
+        run: |
+          python3 - <<'PY'
+          import glob, zipfile, gzip, tarfile, io, struct, sys
+          apk = glob.glob("bin/*.apk")[0]
+          z = zipfile.ZipFile(apk)
+          bundle = gzip.decompress(z.read("lib/arm64-v8a/libpybundle.so"))
+          t = tarfile.open(fileobj=io.BytesIO(bundle))
+          ruins = []
+          for m in t.getmembers():
+              if m.isfile() and m.name.endswith(".so"):
+                  mach = struct.unpack("<H", t.extractfile(m).read(20)[18:20])[0]
+                  if mach != 183:  # 183 = ARM64
+                      ruins.append(m.name)
+          print("bibliotecas com arquitetura errada:", ruins or "nenhuma")
+          sys.exit(1 if ruins else 0)
+          PY
 
       - name: Resumo do erro (aparece só se o build falhar)
         if: failure()

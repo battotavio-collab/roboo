@@ -21,6 +21,14 @@ jobs:
       - name: Preparar arquivos do robô
         run: |
           ls -la
+          # os arquivos v26 foram enviados para uma PASTA chamada buildozer.spec (ou robo2): copia para a raiz
+          for d in buildozer.spec robo2; do
+            if [ -d "$d" ] && [ -f "$d/main.py" ] && grep -q "v26" "$d/main.py"; then
+              echo "Usando main.py e robo_core.py da pasta $d"
+              cp -f "$d/main.py" "$d/robo_core.py" .
+              break
+            fi
+          done
           rm -rf buildozer.spec
           for f in main.py robo_core.py; do
             if [ ! -f "$f" ]; then

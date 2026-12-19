@@ -44,8 +44,8 @@ jobs:
           package.name = robopavios
           package.domain = org.robo
           source.dir = .
-          source.include_exts = py,png,jpg,json,pem
-          source.exclude_dirs = .github,bin,.buildozer,__pycache__,tests,robo2
+          source.include_exts = py,png,jpg,json,pem,txt
+          source.exclude_dirs = .github,.git,bin,.buildozer,__pycache__,tests,robo2
           version = 24.1
           requirements = python3,kivy==2.3.0,oscpy,requests,urllib3,idna,chardet,charset-normalizer,certifi,websocket-client==0.56.0,six,pytz,python-dateutil,simplejson
           orientation = portrait
@@ -58,6 +58,7 @@ jobs:
           android.archs = arm64-v8a
           android.accept_sdk_license = True
           android.allow_backup = False
+          p4a.branch = v2024.01.21
 
           [buildozer]
           log_level = 2
@@ -65,12 +66,34 @@ jobs:
           EOF2
           cat buildozer.spec
 
-      - name: Incluir biblioteca iqoptionapi
+      - name: Conferir biblioteca da IQ Option
         run: |
-          if [ ! -d iqoptionapi ] && [ ! -d fx_iqoption ]; then
+          echo "Procurando stable_api.py da biblioteca..."
+          find . -path ./.git -prune -o -name stable_api.py -print
+          if [ -f fx_iqoption/stable_api.py ]; then
+            echo "OK: usando fx_iqoption que está no repositório"
+          elif [ -f iqoptionapi/stable_api.py ]; then
+            echo "OK: usando iqoptionapi que está no repositório"
+          elif [ -f iqoptionapi/iqoptionapi/stable_api.py ]; then
+            echo "Pasta aninhada (iqoptionapi dentro de iqoptionapi): corrigindo"
+            mv iqoptionapi /tmp/iq_aninhada
+            cp -r /tmp/iq_aninhada/iqoptionapi ./iqoptionapi
+          elif [ -f fx_iqoption/fx_iqoption/stable_api.py ]; then
+            echo "Pasta aninhada (fx_iqoption dentro de fx_iqoption): corrigindo"
+            mv fx_iqoption /tmp/fx_aninhada
+            cp -r /tmp/fx_aninhada/fx_iqoption ./fx_iqoption
+          else
+            echo "Biblioteca não encontrada no repositório: baixando a iqoptionapi oficial"
+            rm -rf iqoptionapi
             git clone --depth 1 https://github.com/iqoptionapi/iqoptionapi.git /tmp/iq
             cp -r /tmp/iq/iqoptionapi ./iqoptionapi
           fi
+          if [ ! -f iqoptionapi/stable_api.py ] && [ ! -f fx_iqoption/stable_api.py ]; then
+            echo "ERRO: não consegui deixar a biblioteca da IQ Option no lugar certo."
+            exit 1
+          fi
+          echo "=== pacotes que a biblioteca importa (para conferir os requirements) ==="
+          grep -rhoE "^[[:space:]]*(import|from) [a-zA-Z0-9_]+" iqoptionapi fx_iqoption 2>/dev/null | awk '{print $2}' | sort -u || true
 
       - uses: actions/setup-python@v5
         with:

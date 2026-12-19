@@ -1,0 +1,34 @@
+name: Gerar APK
+
+on:
+  push:
+    branches: [ main, master ]
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: ubuntu-22.04
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Incluir biblioteca iqoptionapi
+        run: |
+          if [ ! -d iqoptionapi ] && [ ! -d fx_iqoption ]; then
+            git clone --depth 1 https://github.com/iqoptionapi/iqoptionapi.git /tmp/iq
+            cp -r /tmp/iq/iqoptionapi ./iqoptionapi
+          fi
+          ls -la
+
+      - name: Build com Buildozer
+        id: buildozer
+        uses: ArtemSBulgakov/buildozer-action@v1
+        with:
+          command: buildozer android debug
+          buildozer_version: stable
+
+      - name: Enviar APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: Robo-Pavios-M5-APK
+          path: ${{ steps.buildozer.outputs.filename }}

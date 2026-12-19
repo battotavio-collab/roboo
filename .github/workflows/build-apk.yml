@@ -22,7 +22,8 @@ jobs:
         run: |
           ls -la
           rm -rf buildozer.spec
-          ZIP=$(ls Robo_Pavios_M5_v2*.zip 2>/dev/null | head -n 1)
+          ZIP=$(ls Robo_Pavios_M5_v3*.zip 2>/dev/null | head -n 1)
+          if [ -z "$ZIP" ]; then ZIP=$(ls Robo_Pavios_M5_v2*.zip 2>/dev/null | head -n 1); fi
           if [ -z "$ZIP" ]; then ZIP=$(ls *.zip 2>/dev/null | head -n 1); fi
           if [ -n "$ZIP" ]; then
             echo "Extraindo $ZIP"
@@ -30,10 +31,16 @@ jobs:
           fi
           for f in main.py robo_core.py servico.py; do
             if [ ! -f "$f" ]; then
-              echo "ERRO: o arquivo $f NÃO foi encontrado. Envie o zip Robo_Pavios_M5_v2_servico.zip pela aba Code."
+              echo "ERRO: o arquivo $f NÃO foi encontrado. Envie o zip Robo_Pavios_M5_v3_diag.zip pela aba Code."
               exit 1
             fi
           done
+          if ! grep -q "v25-diag" main.py; then
+            echo "ERRO: main.py antigo. O zip Robo_Pavios_M5_v3_diag.zip não está sendo usado."
+            echo "Suba o Robo_Pavios_M5_v3_diag.zip na raiz do repositório (aba Code)."
+            exit 1
+          fi
+          echo "OK: usando os arquivos v25-diag (zip: $ZIP)"
           ls -la
 
       - name: Criar buildozer.spec
@@ -46,8 +53,8 @@ jobs:
           source.dir = .
           source.include_exts = py,png,jpg,json,pem,txt
           source.exclude_dirs = .github,.git,bin,.buildozer,__pycache__,tests,robo2
-          version = 24.1
-          requirements = python3,kivy==2.3.0,oscpy,requests,urllib3,idna,chardet,charset-normalizer,certifi,websocket-client==0.56.0,six,pytz,python-dateutil,simplejson
+          version = 25.0
+          requirements = python3,kivy==2.3.0,oscpy,requests==2.31.0,urllib3==1.26.18,idna,chardet,charset-normalizer,certifi,websocket-client==0.56.0,six,pytz,python-dateutil,simplejson
           orientation = portrait
           fullscreen = 0
           services = Robo:servico.py:foreground

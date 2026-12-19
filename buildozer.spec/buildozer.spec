@@ -5,9 +5,10 @@ package.domain = org.robo
 source.dir = .
 source.include_exts = py,png,jpg,json,pem
 source.exclude_dirs = .github,bin,.buildozer,__pycache__,tests
-version = 24.0
+version = 24.2
 
-requirements = python3,kivy==2.3.0,requests,urllib3,idna,chardet,charset-normalizer,certifi,websocket-client==0.56.0,six,pytz,python-dateutil,simplejson
+# iqoptionapi é copiada para dentro do projeto pelo workflow (pasta iqoptionapi/)
+requirements = python3,kivy==2.3.0,requests==2.31.0,urllib3==1.26.18,idna,chardet,charset-normalizer,certifi,websocket-client==0.56.0,six,pytz,python-dateutil,simplejson
 
 orientation = portrait
 fullscreen = 0
